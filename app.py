@@ -179,6 +179,39 @@ st.markdown(
             border-radius: 18px !important;
             box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.07) !important;
         }}
+        div[data-testid="stWidgetLabel"] label,
+        div[data-testid="stWidgetLabel"] p,
+        div[data-testid="stForm"] label,
+        div[data-testid="stForm"] p {{
+            color: #0F172A !important;
+            font-weight: 600 !important;
+        }}
+        div[data-testid="stWidgetLabel"] svg {{
+            color: #64748B !important;
+            fill: #64748B !important;
+        }}
+        div[data-testid="stNumberInputContainer"],
+        div[data-baseweb="input"],
+        div[data-baseweb="select"] > div {{
+            background: #F8FAFC !important;
+            border-color: #CBD5E1 !important;
+            color: #0F172A !important;
+        }}
+        div[data-testid="stNumberInputContainer"] input,
+        div[data-baseweb="input"] input,
+        div[data-baseweb="select"] span {{
+            color: #0F172A !important;
+            -webkit-text-fill-color: #0F172A !important;
+        }}
+        div[data-testid="stNumberInputContainer"] button {{
+            background: #F1F5F9 !important;
+            color: #0F172A !important;
+            border-color: #CBD5E1 !important;
+        }}
+        div[data-testid="stNumberInputContainer"] button:hover {{
+            background: #EFF6FF !important;
+            color: #2563EB !important;
+        }}
         .stButton > button,
         .stDownloadButton > button {{
             border-radius: 12px !important;
