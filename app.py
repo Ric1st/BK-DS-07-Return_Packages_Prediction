@@ -1,3 +1,4 @@
+import html
 import json
 from datetime import datetime
 from pathlib import Path
@@ -6,6 +7,7 @@ import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 PHI = 1.618
 
@@ -16,97 +18,73 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# KEY POINT: Palet biru bersih + Golden Ratio (1.618:1), dilengkapi level risiko bertingkat, faktor pendorong lokal, riwayat simulasi, dan ekspor CSV agar siap demo produksi.
-# KEY POINT: Membuat header bawaan Streamlit transparan/menyatu dengan background putih-biru dan menambah padding-top agar elemen paling atas tidak terpotong.
+# KEY POINT: Palet biru-putih doff (matte #F3F6FA + steel blue #274C77) dengan Golden Ratio (1.618:1), kontainer transparan agar canvas Vanta.js menyatu rapi dan light-mode tetap terkunci.
 st.markdown(
     f"""
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Dancing+Script:wght@600;700&display=swap');
         html, body, [class*="css"] {{
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #142334;
         }}
         .stApp {{
-            background: radial-gradient(circle at 50% -10%, #EEF4FF 0%, #F8FAFC 46%, #FFFFFF 100%);
-            color: #0F172A;
+            background: #F3F6FA !important;
+            color: #142334 !important;
+        }}
+        [data-testid="stAppViewContainer"],
+        [data-testid="stAppViewContainer"] > .main,
+        [data-testid="stMain"],
+        section.main {{
+            background: transparent !important;
+            position: relative;
+            z-index: 1;
         }}
         header[data-testid="stHeader"] {{
             background: transparent !important;
-            color: #0F172A !important;
-            height: 2.6rem !important;
+            color: #142334 !important;
+            height: 2.5rem !important;
         }}
         header[data-testid="stHeader"] button,
         header[data-testid="stHeader"] svg {{
-            color: #475569 !important;
-            fill: #475569 !important;
+            color: #53677C !important;
+            fill: #53677C !important;
         }}
         div[data-testid="stDecoration"] {{
             display: none !important;
         }}
+        iframe[title^="st."] ,
+        div[data-testid="stCustomComponentV1"] iframe {{
+            background: transparent !important;
+            color-scheme: light !important;
+            border: 0 !important;
+        }}
+        /* KEY POINT: Sembunyikan ruang kosong wrapper iframe Vanta (height=0) tanpa mematikan eksekusi script background. */
+        div[data-testid="stElementContainer"]:has(iframe[height="0"]),
+        div[data-testid="stCustomComponentV1"]:has(iframe[height="0"]) {{
+            position: fixed !important;
+            width: 0 !important;
+            height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+            pointer-events: none !important;
+        }}
         .block-container {{
-            padding-top: 3.8rem !important;
+            padding-top: 2.6rem !important;
             padding-bottom: {PHI * 1.8:.2f}rem;
-            max-width: 1280px;
-        }}
-        .nav-pill {{
-            display: inline-flex;
-            align-items: center;
-            gap: 0.6rem;
-            background: rgba(255, 255, 255, 0.94);
-            border: 1px solid #DBEAFE;
-            border-radius: 999px;
-            padding: 0.42rem 1.1rem;
-            box-shadow: 0 8px 24px -8px rgba(37, 99, 235, 0.14);
-            font-size: 0.84rem;
-            font-weight: 600;
-            color: #1E3A8A;
-            margin-bottom: 1.05rem;
-        }}
-        .nav-dot {{
-            width: 8px;
-            height: 8px;
-            border-radius: 999px;
-            background: #2563EB;
-        }}
-        .hero-wrap {{
-            text-align: center;
-            padding: 0.25rem 0 1.15rem 0;
-        }}
-        .hero-badge {{
-            display: inline-block;
-            background: #EFF6FF;
-            border: 1px solid #BFDBFE;
-            color: #1D4ED8;
-            font-size: 0.77rem;
-            font-weight: 600;
-            padding: 0.3rem 0.85rem;
-            border-radius: 999px;
-            margin-bottom: 0.7rem;
-        }}
-        .hero-title {{
-            font-size: 2.5rem;
-            font-weight: 800;
-            letter-spacing: -0.03em;
-            line-height: 1.12;
-            color: #0B132B;
-            margin: 0 auto 0.5rem auto;
-            max-width: 820px;
-        }}
-        .hero-sub {{
-            font-size: 0.96rem;
-            color: #475569;
-            max-width: 660px;
-            margin: 0 auto;
-            line-height: 1.55;
+            max-width: 1260px;
+            position: relative;
+            z-index: 2;
         }}
         .step-strip {{
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-radius: 16px;
+            background: rgba(250, 252, 254, 0.94);
+            border: 1px solid #D9E3EE;
+            border-radius: 14px;
             padding: 0.72rem 1.15rem;
-            margin: 0.9rem 0 1.3rem 0;
-            box-shadow: 0 4px 16px -6px rgba(15, 23, 42, 0.06);
+            margin: 0.85rem 0 1.3rem 0;
+            box-shadow: 0 2px 10px -4px rgba(20, 35, 52, 0.06);
             font-size: 0.87rem;
-            color: #334155;
+            color: #364B61;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
@@ -119,194 +97,217 @@ st.markdown(
             width: 22px;
             height: 22px;
             border-radius: 999px;
-            background: linear-gradient(135deg, #2563EB, #3B82F6);
-            color: #FFFFFF;
-            font-size: 0.75rem;
+            background: #274C77;
+            color: #F8FAFC;
+            font-size: 0.74rem;
             font-weight: 700;
             margin-right: 0.25rem;
         }}
-        .risk-card {{
-            border-radius: 14px;
-            padding: 0.95rem 1.05rem;
-            margin-bottom: 0.85rem;
-            border: 1px solid;
-        }}
-        .risk-low {{
-            background: #F0FDF4;
-            border-color: #BBF7D0;
-            color: #166534;
-        }}
-        .risk-mid {{
-            background: #FFFBEB;
-            border-color: #FDE68A;
-            color: #92400E;
-        }}
-        .risk-high {{
-            background: #FEF2F2;
-            border-color: #FECACA;
-            color: #991B1B;
-        }}
-        .risk-title {{
-            font-size: 1.05rem;
-            font-weight: 800;
-            margin-bottom: 0.2rem;
-        }}
-        .risk-desc {{
-            font-size: 0.86rem;
-            line-height: 1.45;
-            margin: 0;
-        }}
         div[data-testid="stMetric"] {{
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-radius: 16px;
-            padding: 0.85rem 1rem;
-            box-shadow: 0 8px 24px -10px rgba(37, 99, 235, 0.10);
+            background: rgba(250, 252, 254, 0.95);
+            border: 1px solid #D9E3EE;
+            border-radius: 14px;
+            padding: 0.88rem 1.05rem;
+            box-shadow: 0 2px 12px -6px rgba(20, 35, 52, 0.07);
         }}
         div[data-testid="stMetric"] label {{
-            color: #64748B !important;
+            color: #5C7085 !important;
             font-weight: 600 !important;
             font-size: 0.78rem !important;
+            letter-spacing: 0.01em;
         }}
         div[data-testid="stMetric"] div[data-testid="stMetricValue"] {{
-            color: #2563EB !important;
+            color: #274C77 !important;
             font-weight: 800 !important;
-            font-size: 1.5rem !important;
+            font-size: 1.48rem !important;
         }}
-        div[data-testid="stForm"], div[data-testid="stVerticalBlockBorderWrapper"] {{
-            background: #FFFFFF !important;
-            border: 1px solid #E2E8F0 !important;
-            border-radius: 18px !important;
-            box-shadow: 0 10px 28px -12px rgba(15, 23, 42, 0.07) !important;
+        div[data-testid="stForm"],
+        div[data-testid="stVerticalBlockBorderWrapper"] {{
+            background: rgba(250, 252, 254, 0.95) !important;
+            border: 1px solid #D9E3EE !important;
+            border-radius: 16px !important;
+            box-shadow: 0 4px 18px -10px rgba(20, 35, 52, 0.08) !important;
+        }}
+        div[data-testid="stWidgetLabel"] label,
+        div[data-testid="stWidgetLabel"] p,
+        div[data-testid="stForm"] label,
+        div[data-testid="stForm"] p,
+        h1, h2, h3 {{
+            color: #142334 !important;
         }}
         div[data-testid="stWidgetLabel"] label,
         div[data-testid="stWidgetLabel"] p,
         div[data-testid="stForm"] label,
         div[data-testid="stForm"] p {{
-            color: #0F172A !important;
             font-weight: 600 !important;
         }}
         div[data-testid="stWidgetLabel"] svg {{
-            color: #64748B !important;
-            fill: #64748B !important;
+            color: #6B7F94 !important;
+            fill: #6B7F94 !important;
+        }}
+        div[data-testid="stCaptionContainer"] p {{
+            color: #6B7F94 !important;
         }}
         div[data-testid="stNumberInputContainer"],
         div[data-baseweb="input"],
         div[data-baseweb="select"] > div {{
-            background: #F8FAFC !important;
-            border-color: #CBD5E1 !important;
-            color: #0F172A !important;
+            background: #F4F7FB !important;
+            border-color: #CBD7E4 !important;
+            color: #142334 !important;
+            border-radius: 10px !important;
         }}
         div[data-testid="stNumberInputContainer"] input,
         div[data-baseweb="input"] input,
         div[data-baseweb="select"] span {{
-            color: #0F172A !important;
-            -webkit-text-fill-color: #0F172A !important;
+            color: #142334 !important;
+            -webkit-text-fill-color: #142334 !important;
+        }}
+        div[data-baseweb="popover"] ul,
+        div[data-baseweb="popover"] li {{
+            background: #FAFCFE !important;
+            color: #142334 !important;
+        }}
+        div[data-baseweb="popover"] li:hover {{
+            background: #E8F0F8 !important;
         }}
         div[data-testid="stNumberInputContainer"] button {{
-            background: #F1F5F9 !important;
-            color: #0F172A !important;
-            border-color: #CBD5E1 !important;
+            background: #ECF1F7 !important;
+            color: #1E3A5A !important;
+            border-color: #CBD7E4 !important;
         }}
         div[data-testid="stNumberInputContainer"] button:hover {{
-            background: #EFF6FF !important;
-            color: #2563EB !important;
+            background: #DCE7F2 !important;
+            color: #142334 !important;
         }}
         .stButton > button,
         .stDownloadButton > button {{
-            border-radius: 12px !important;
-            border: 1px solid #DBEAFE !important;
-            background: #FFFFFF !important;
-            color: #1E3A8A !important;
+            border-radius: 10px !important;
+            border: 1px solid #CDD9E6 !important;
+            background: #F8FAFC !important;
+            color: #214166 !important;
             font-weight: 600 !important;
-            box-shadow: 0 4px 12px -6px rgba(37, 99, 235, 0.16) !important;
-            transition: all 0.18s ease;
+            box-shadow: 0 1px 4px rgba(20, 35, 52, 0.04) !important;
+            transition: background 0.16s ease, border-color 0.16s ease;
         }}
         .stButton > button:hover,
         .stDownloadButton > button:hover {{
-            border-color: #3B82F6 !important;
-            background: #EFF6FF !important;
-            color: #1D4ED8 !important;
+            border-color: #5278A3 !important;
+            background: #E9F0F7 !important;
+            color: #16304E !important;
         }}
+        /* KEY POINT: Override warna tombol prediksi ke biru cerah (#2563EB) + font signature Dancing Script + paksa teks putih agar tidak tertimpa rule stForm p. */
         .stButton > button[kind="primary"],
+        div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] > button,
         div[data-testid="stFormSubmitButton"] > button {{
-            background: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%) !important;
+            background: #2563EB !important;
             color: #FFFFFF !important;
-            border: none !important;
-            border-radius: 12px !important;
+            -webkit-text-fill-color: #FFFFFF !important;
+            border: 1px solid #1D4ED8 !important;
+            border-radius: 10px !important;
+            font-family: 'Dancing Script', 'Plus Jakarta Sans', cursive !important;
+            font-size: 1.32rem !important;
             font-weight: 700 !important;
-            padding: 0.62rem 1.2rem !important;
-            box-shadow: 0 10px 22px -6px rgba(37, 99, 235, 0.42) !important;
+            letter-spacing: 0.02em !important;
+            padding: 0.58rem 1.25rem !important;
+            min-height: 2.95rem !important;
+            box-shadow: 0 4px 14px -3px rgba(37, 99, 235, 0.38) !important;
         }}
+        .stButton > button[kind="primary"] *,
+        div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] > button *,
+        div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] > button p,
+        div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] > button span,
+        div[data-testid="stFormSubmitButton"] > button p,
+        div[data-testid="stFormSubmitButton"] > button span {{
+            color: #FFFFFF !important;
+            -webkit-text-fill-color: #FFFFFF !important;
+            font-family: 'Dancing Script', 'Plus Jakarta Sans', cursive !important;
+            font-size: 1.32rem !important;
+            font-weight: 700 !important;
+            letter-spacing: 0.02em !important;
+            line-height: 1.25 !important;
+        }}
+        .stButton > button[kind="primary"]:hover,
+        div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] > button:hover,
         div[data-testid="stFormSubmitButton"] > button:hover {{
-            filter: brightness(1.05);
+            background: #1D4ED8 !important;
+            border-color: #1E40AF !important;
+        }}
+        .stButton > button[kind="primary"]:active,
+        div[data-testid="stForm"] div[data-testid="stFormSubmitButton"] > button:active,
+        div[data-testid="stFormSubmitButton"] > button:active {{
+            background: #1E40AF !important;
+            border-color: #1E3A8A !important;
+        }}
+        .stProgress > div > div > div {{
+            background: #E3ECF5 !important;
         }}
         .stProgress > div > div > div > div {{
-            background: linear-gradient(90deg, #2563EB 0%, #60A5FA 100%) !important;
+            background: #36608F !important;
         }}
         .fi-row {{
             display: flex;
             justify-content: space-between;
             align-items: center;
             font-size: 0.85rem;
-            color: #1E293B;
+            color: #1F3247;
             margin: 0.5rem 0 0.18rem 0;
         }}
         .fi-val {{
-            color: #2563EB;
+            color: #274C77;
             font-weight: 700;
         }}
         .driver-pill {{
             display: inline-block;
-            background: #F8FAFC;
-            border: 1px solid #E2E8F0;
-            border-radius: 10px;
-            padding: 0.32rem 0.6rem;
+            background: #EFF4F9;
+            border: 1px solid #D5E0EC;
+            border-radius: 8px;
+            padding: 0.3rem 0.58rem;
             margin: 0.18rem 0.25rem 0.18rem 0;
             font-size: 0.8rem;
-            color: #334155;
+            color: #2C435C;
+            font-weight: 500;
         }}
         .sec-tag {{
-            font-size: 0.77rem;
+            font-size: 0.74rem;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: #2563EB;
-            margin-bottom: 0.3rem;
+            letter-spacing: 0.08em;
+            color: #3F6691;
+            margin-bottom: 0.25rem;
         }}
         .footer-note {{
             text-align: center;
-            color: #94A3B8;
+            color: #6B7F94;
             font-size: 0.78rem;
             margin-top: 1.5rem;
             padding-top: 0.9rem;
-            border-top: 1px solid #E2E8F0;
+            border-top: 1px solid #D9E3EE;
         }}
         div[data-testid="stExpander"] {{
-            background: #FFFFFF !important;
-            border: 1px solid #E2E8F0 !important;
-            border-radius: 16px !important;
+            background: rgba(250, 252, 254, 0.96) !important;
+            border: 1px solid #D9E3EE !important;
+            border-radius: 14px !important;
             overflow: hidden !important;
-            box-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.08) !important;
+            box-shadow: 0 2px 12px -6px rgba(20, 35, 52, 0.07) !important;
         }}
         div[data-testid="stExpander"] details,
         div[data-testid="stExpander"] summary {{
-            background: #FFFFFF !important;
-            color: #0F172A !important;
+            background: #FAFCFE !important;
+            color: #142334 !important;
             font-weight: 700 !important;
         }}
         div[data-testid="stExpander"] summary:hover {{
-            background: #F8FAFC !important;
-            color: #1D4ED8 !important;
+            background: #EFF4F9 !important;
+            color: #274C77 !important;
         }}
         div[data-testid="stExpander"] summary svg {{
-            fill: #2563EB !important;
-            color: #2563EB !important;
+            fill: #274C77 !important;
+            color: #274C77 !important;
         }}
         div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] {{
-            background: #FFFFFF !important;
-            color: #0F172A !important;
-            border-top: 1px solid #E2E8F0 !important;
+            background: #FAFCFE !important;
+            color: #142334 !important;
+            border-top: 1px solid #D9E3EE !important;
         }}
     </style>
     """,
@@ -347,6 +348,776 @@ FLOAT_FORMATS = {
     "account_age_months": (0.5, "%.1f"),
     "estimated_monthly_spend_usd": (10.0, "%.2f"),
 }
+
+
+# KEY POINT: Helper builder JSON Lottie internal bebas URL eksternal agar animasi 100% stabil di Streamlit Cloud dan warnanya konsisten biru-putih doff.
+def _hex_rgba(hex_color: str) -> list[float]:
+    h = hex_color.lstrip("#")
+    return [round(int(h[i : i + 2], 16) / 255.0, 4) for i in (0, 2, 4)] + [1]
+
+
+def _prop_static(val):
+    return {"a": 0, "k": val}
+
+
+def _prop_anim(kfs: list[dict]):
+    return {"a": 1, "k": kfs}
+
+
+def _kf(t: int, val: list[float], hold: bool = False) -> dict:
+    if hold:
+        return {"t": t, "s": val, "h": 1}
+    dim = len(val)
+    return {
+        "t": t,
+        "s": val,
+        "i": {"x": [0.42] * dim, "y": [1.0] * dim},
+        "o": {"x": [0.58] * dim, "y": [0.0] * dim},
+    }
+
+
+def _group(items: list[dict], name: str = "G") -> dict:
+    return {
+        "ty": "gr",
+        "nm": name,
+        "it": items
+        + [
+            {
+                "ty": "tr",
+                "p": _prop_static([0, 0]),
+                "a": _prop_static([0, 0]),
+                "s": _prop_static([100, 100]),
+                "r": _prop_static(0),
+                "o": _prop_static(100),
+            }
+        ],
+    }
+
+
+def _ellipse(diameter: float, cx: float = 0, cy: float = 0) -> dict:
+    return {"ty": "el", "d": 1, "s": _prop_static([diameter, diameter]), "p": _prop_static([cx, cy]), "nm": "E"}
+
+
+def _path(vertices: list[list[float]], closed: bool = False) -> dict:
+    zeros = [[0, 0]] * len(vertices)
+    return {"ty": "sh", "ks": _prop_static({"i": zeros, "o": zeros, "v": vertices, "c": closed}), "nm": "P"}
+
+
+def _fill(hex_color: str, opacity: float = 100) -> dict:
+    return {"ty": "fl", "c": _prop_static(_hex_rgba(hex_color)), "o": _prop_static(opacity), "r": 1, "nm": "F"}
+
+
+def _stroke(hex_color: str, width: float, opacity: float = 100) -> dict:
+    return {
+        "ty": "st",
+        "c": _prop_static(_hex_rgba(hex_color)),
+        "o": _prop_static(opacity),
+        "w": _prop_static(width),
+        "lc": 2,
+        "lj": 2,
+        "nm": "S",
+    }
+
+
+def _trim(end_prop: dict, start: float = 0, offset: float = 0) -> dict:
+    return {"ty": "tm", "s": _prop_static(start), "e": end_prop, "o": _prop_static(offset), "m": 1, "nm": "T"}
+
+
+def _layer(
+    ind: int,
+    shapes: list[dict],
+    pos: list[float],
+    op: int = 180,
+    scale: dict | None = None,
+    rot: dict | None = None,
+    opacity: dict | None = None,
+    name: str = "L",
+) -> dict:
+    return {
+        "ddd": 0,
+        "ind": ind,
+        "ty": 4,
+        "nm": name,
+        "sr": 1,
+        "ks": {
+            "o": opacity or _prop_static(100),
+            "r": rot or _prop_static(0),
+            "p": pos if isinstance(pos, dict) else _prop_static(pos),
+            "a": _prop_static([0, 0, 0]),
+            "s": scale or _prop_static([100, 100, 100]),
+        },
+        "ao": 0,
+        "shapes": shapes,
+        "ip": 0,
+        "op": op,
+        "st": 0,
+        "bm": 0,
+    }
+
+
+@st.cache_data
+def build_hero_lottie_json() -> str:
+    op = 180
+    scan_layer = _layer(
+        1,
+        [_group([_path([[-28, 0], [28, 0]]), _stroke("#274C77", 2.2)], "Scan")],
+        _prop_anim([_kf(0, [60, 42, 0]), _kf(90, [60, 78, 0]), {"t": 180, "s": [60, 42, 0]}]),
+        op=op,
+        opacity=_prop_anim([_kf(0, [0]), _kf(20, [75]), _kf(70, [75]), _kf(90, [0]), _kf(110, [75]), _kf(160, [75]), {"t": 180, "s": [0]}]),
+        name="Scan",
+    )
+    cube_layer = _layer(
+        2,
+        [
+            _group([_path([[-11, -18], [11, -6]]), _stroke("#FAFCFE", 2.6)], "Tape"),
+            _group([_path([[0, -24], [22, -12], [0, 0], [-22, -12]], True), _fill("#DCE7F3")], "Top"),
+            _group([_path([[0, 0], [22, -12], [22, 13], [0, 25]], True), _fill("#274C77")], "Right"),
+            _group([_path([[-22, -12], [0, 0], [0, 25], [-22, 13]], True), _fill("#4A75A3")], "Left"),
+        ],
+        _prop_anim([_kf(0, [60, 57, 0]), _kf(90, [60, 62, 0]), {"t": 180, "s": [60, 57, 0]}]),
+        op=op,
+        name="Cube",
+    )
+    inner_arc = _layer(
+        3,
+        [_group([_ellipse(82), _trim(_prop_static(26)), _stroke("#9DB7D3", 1.8)], "InnerArc")],
+        [60, 60, 0],
+        op=op,
+        rot=_prop_anim([{"t": 0, "s": [360], "i": {"x": [1], "y": [1]}, "o": {"x": [0], "y": [0]}}, {"t": 180, "s": [0]}]),
+        name="InnerArc",
+    )
+    outer_arc = _layer(
+        4,
+        [_group([_ellipse(98), _trim(_prop_static(64)), _stroke("#5278A3", 2.2)], "OuterArc")],
+        [60, 60, 0],
+        op=op,
+        rot=_prop_anim([{"t": 0, "s": [0], "i": {"x": [1], "y": [1]}, "o": {"x": [0], "y": [0]}}, {"t": 180, "s": [360]}]),
+        name="OuterArc",
+    )
+    bg_circle = _layer(
+        5,
+        [_group([_ellipse(88), _fill("#E7EFF7")], "Bg")],
+        [60, 60, 0],
+        op=op,
+        scale=_prop_anim([_kf(0, [95, 95, 100]), _kf(90, [104, 104, 100]), {"t": 180, "s": [95, 95, 100]}]),
+        name="Bg",
+    )
+    spec = {
+        "v": "5.7.4",
+        "fr": 60,
+        "ip": 0,
+        "op": op,
+        "w": 120,
+        "h": 120,
+        "nm": "HeroPackageAI",
+        "ddd": 0,
+        "assets": [],
+        "layers": [scan_layer, cube_layer, inner_arc, outer_arc, bg_circle],
+    }
+    return json.dumps(spec, separators=(",", ":"))
+
+
+@st.cache_data
+def build_status_lottie_json(level: str) -> str:
+    op = 120
+    if level == "low":
+        layers = [
+            _layer(
+                1,
+                [_group([_path([[-13, 1], [-4, 10], [14, -9]]), _trim(_prop_anim([_kf(0, [0], True), _kf(22, [0]), _kf(56, [100]), {"t": op, "s": [100]}])), _stroke("#244F38", 4.4)], "Check")],
+                [48, 48, 0],
+                op=op,
+            ),
+            _layer(
+                2,
+                [_group([_ellipse(62), _trim(_prop_anim([_kf(0, [0]), _kf(40, [100]), {"t": op, "s": [100]}])), _stroke("#3A7556", 3.2)], "Ring")],
+                [48, 48, 0],
+                op=op,
+            ),
+            _layer(
+                3,
+                [_group([_ellipse(78), _fill("#DFECE4")], "Bg")],
+                [48, 48, 0],
+                op=op,
+                scale=_prop_anim([_kf(0, [94, 94, 100]), _kf(60, [103, 103, 100]), {"t": op, "s": [94, 94, 100]}]),
+            ),
+        ]
+    elif level == "mid":
+        layers = [
+            _layer(
+                1,
+                [
+                    _group([_ellipse(5.2, 0, 12.5), _fill("#6E4E1B")], "Dot"),
+                    _group([_path([[0, -14], [0, 3.5]]), _stroke("#6E4E1B", 4.4)], "Bar"),
+                ],
+                [48, 48, 0],
+                op=op,
+                scale=_prop_anim([_kf(0, [96, 96, 100]), _kf(60, [105, 105, 100]), {"t": op, "s": [96, 96, 100]}]),
+            ),
+            _layer(
+                2,
+                [_group([_ellipse(62), _trim(_prop_anim([_kf(0, [0]), _kf(42, [100]), {"t": op, "s": [100]}])), _stroke("#9A722C", 3.2)], "Ring")],
+                [48, 48, 0],
+                op=op,
+            ),
+            _layer(
+                3,
+                [_group([_ellipse(78), _fill("#F2E8D5")], "Bg")],
+                [48, 48, 0],
+                op=op,
+                scale=_prop_anim([_kf(0, [94, 94, 100]), _kf(60, [104, 104, 100]), {"t": op, "s": [94, 94, 100]}]),
+            ),
+        ]
+    elif level == "high":
+        layers = [
+            _layer(
+                1,
+                [
+                    _group([_ellipse(4.8, 0, 12), _fill("#732A2A")], "Dot"),
+                    _group([_path([[0, -8], [0, 4.5]]), _stroke("#732A2A", 4.0)], "Bar"),
+                ],
+                [48, 50, 0],
+                op=op,
+                scale=_prop_anim([_kf(0, [96, 96, 100]), _kf(30, [106, 106, 100]), _kf(60, [96, 96, 100]), _kf(90, [106, 106, 100]), {"t": op, "s": [96, 96, 100]}]),
+            ),
+            _layer(
+                2,
+                [_group([_path([[0, -23], [24, 19], [-24, 19]], True), _stroke("#9E4444", 3.4)], "Tri")],
+                [48, 50, 0],
+                op=op,
+            ),
+            _layer(
+                3,
+                [_group([_ellipse(64), _stroke("#C47A7A", 2.2)], "Wave")],
+                [48, 48, 0],
+                op=op,
+                scale=_prop_anim([_kf(0, [84, 84, 100]), {"t": op, "s": [132, 132, 100]}]),
+                opacity=_prop_anim([_kf(0, [75]), {"t": op, "s": [0]}]),
+            ),
+            _layer(
+                4,
+                [_group([_ellipse(74), _fill("#EEDBDB")], "Bg")],
+                [48, 48, 0],
+                op=op,
+            ),
+        ]
+    else:
+        layers = [
+            _layer(
+                1,
+                [_group([_path([[0, -11], [11, 0], [0, 11], [-11, 0]], True), _fill("#274C77")], "Core")],
+                [48, 48, 0],
+                op=op,
+                opacity=_prop_anim([_kf(0, [65]), _kf(60, [100]), {"t": op, "s": [65]}]),
+            ),
+            _layer(
+                2,
+                [_group([_ellipse(58), _trim(_prop_static(62)), _stroke("#4A75A3", 2.6)], "Arc")],
+                [48, 48, 0],
+                op=op,
+                rot=_prop_anim([{"t": 0, "s": [0], "i": {"x": [1], "y": [1]}, "o": {"x": [0], "y": [0]}}, {"t": op, "s": [360]}]),
+            ),
+            _layer(
+                3,
+                [_group([_ellipse(72), _fill("#E5EEF6")], "Bg")],
+                [48, 48, 0],
+                op=op,
+            ),
+        ]
+    spec = {
+        "v": "5.7.4",
+        "fr": 60,
+        "ip": 0,
+        "op": op,
+        "w": 96,
+        "h": 96,
+        "nm": f"Status_{level}",
+        "ddd": 0,
+        "assets": [],
+        "layers": layers,
+    }
+    return json.dumps(spec, separators=(",", ":"))
+
+
+# KEY POINT: Vanta.js NET di-mount sekali pada parent window (idempotent antar rerun) memakai Three.js r134 warna steel-blue doff dan pointer-events:none agar interaksi form tidak terhalang.
+def render_vanta_background():
+    vanta_html = """
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body>
+    <script>
+    (function () {
+        try {
+            const pWin = window.parent;
+            const pDoc = pWin.document;
+            const BG_ID = "delibix-vanta-bg";
+
+            function mountVanta() {
+                if (!pWin.VANTA || !pWin.VANTA.NET || !pWin.THREE) return;
+                let el = pDoc.getElementById(BG_ID);
+                if (el && pWin.__delibixVanta) {
+                    if (typeof pWin.__delibixVanta.resize === "function") {
+                        pWin.__delibixVanta.resize();
+                    }
+                    return;
+                }
+                if (!el) {
+                    el = pDoc.createElement("div");
+                    el.id = BG_ID;
+                    el.style.cssText = [
+                        "position:fixed",
+                        "top:0",
+                        "left:0",
+                        "width:100vw",
+                        "height:100vh",
+                        "z-index:0",
+                        "pointer-events:none",
+                        "opacity:0.46"
+                    ].join(";");
+                    const host = pDoc.querySelector(".stApp") || pDoc.body;
+                    host.insertBefore(el, host.firstChild);
+                }
+                pWin.__delibixVanta = pWin.VANTA.NET({
+                    el: el,
+                    THREE: pWin.THREE,
+                    mouseControls: true,
+                    touchControls: false,
+                    gyroControls: false,
+                    minHeight: 200.0,
+                    minWidth: 200.0,
+                    scale: 1.0,
+                    scaleMobile: 1.0,
+                    color: 0x5c84b2,
+                    backgroundColor: 0xf3f6fa,
+                    points: 9.0,
+                    maxDistance: 21.0,
+                    spacing: 20.0,
+                    showDots: true
+                });
+            }
+
+            function loadOnce(id, src, next) {
+                const existing = pDoc.getElementById(id);
+                if (existing) {
+                    if (existing.dataset.loaded === "1") next();
+                    else existing.addEventListener("load", next, { once: true });
+                    return;
+                }
+                const s = pDoc.createElement("script");
+                s.id = id;
+                s.src = src;
+                s.async = true;
+                s.addEventListener("load", () => {
+                    s.dataset.loaded = "1";
+                    next();
+                }, { once: true });
+                pDoc.head.appendChild(s);
+            }
+
+            if (pWin.VANTA && pWin.VANTA.NET && pWin.THREE) {
+                mountVanta();
+            } else {
+                loadOnce(
+                    "delibix-three-r134",
+                    "https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js",
+                    () => loadOnce(
+                        "delibix-vanta-net",
+                        "https://cdn.jsdelivr.net/npm/vanta@0.5.24/dist/vanta.net.min.js",
+                        mountVanta
+                    )
+                );
+            }
+        } catch (err) {
+            console.warn("Vanta fallback:", err);
+        }
+    })();
+    </script>
+    </body>
+    </html>
+    """
+    components.html(vanta_html, height=0, scrolling=False)
+
+
+# KEY POINT: Hero section menggabungkan animasi Lottie paket AI dan sorotan Rough Notation (highlight + underline) pada iframe transparan agar bebas glitch font/positioning.
+def render_hero_section(model_name: str, scenario: str, n_features: int):
+    hero_tpl = """
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+        <script src="https://unpkg.com/rough-notation@0.5.1/lib/rough-notation.iife.js"></script>
+        <style>
+            html, body {
+                margin: 0;
+                padding: 0;
+                background: transparent !important;
+                font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+                color: #142334;
+                overflow: hidden;
+            }
+            .wrap {
+                text-align: center;
+                padding: 6px 12px 10px 12px;
+            }
+            .pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                background: rgba(250, 252, 254, 0.92);
+                border: 1px solid #CFDCE9;
+                border-radius: 999px;
+                padding: 6px 16px;
+                font-size: 12.5px;
+                font-weight: 600;
+                color: #214166;
+                box-shadow: 0 2px 10px -4px rgba(20, 35, 52, 0.08);
+            }
+            .dot {
+                width: 7px;
+                height: 7px;
+                border-radius: 999px;
+                background: #274C77;
+            }
+            .sep { color: #94A6B8; }
+            .pill-sub { color: #53677C; font-weight: 500; }
+            .lottie-box {
+                width: 82px;
+                height: 82px;
+                margin: 10px auto 4px auto;
+            }
+            .badge {
+                display: inline-block;
+                background: #E8F0F8;
+                border: 1px solid #C8D7E7;
+                color: #274C77;
+                font-size: 11.5px;
+                font-weight: 700;
+                letter-spacing: 0.02em;
+                padding: 4px 13px;
+                border-radius: 999px;
+                margin-bottom: 10px;
+            }
+            h1 {
+                font-size: 38px;
+                font-weight: 800;
+                letter-spacing: -0.03em;
+                line-height: 1.18;
+                color: #142334;
+                margin: 0 auto 10px auto;
+                max-width: 840px;
+            }
+            .hl-target {
+                display: inline-block;
+                padding: 0 3px;
+                color: #1B3B60;
+            }
+            .sub {
+                font-size: 14.8px;
+                color: #4D6277;
+                max-width: 650px;
+                margin: 0 auto;
+                line-height: 1.6;
+            }
+            .ul-target {
+                color: #274C77;
+                font-weight: 600;
+            }
+            @media (max-width: 720px) {
+                h1 { font-size: 27px; }
+                .sub { font-size: 13.2px; }
+                .lottie-box { width: 68px; height: 68px; }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <div class="pill">
+                <span class="dot"></span>
+                <span>Return Intelligence</span>
+                <span class="sep">·</span>
+                <span class="pill-sub">__MODEL_NAME__</span>
+            </div>
+            <div id="lottie-hero" class="lottie-box"></div>
+            <div class="badge">Pipeline Anti-Leakage · __N_FEAT__ Fitur Terpilih</div>
+            <h1>Prediksi <span id="rn-title" class="hl-target">Retur Pesanan</span> E-Commerce</h1>
+            <p class="sub">
+                Estimasi probabilitas pengajuan retur secara <span id="rn-sub" class="ul-target">real-time</span>
+                dengan model <b>__SCENARIO__</b> untuk membantu prioritas QC, SLA kurir, dan penanganan CS.
+            </p>
+        </div>
+        <script>
+            const heroData = __HERO_LOTTIE__;
+            const lottieEl = document.getElementById("lottie-hero");
+            if (window.lottie) {
+                window.lottie.loadAnimation({
+                    container: lottieEl,
+                    renderer: "svg",
+                    loop: true,
+                    autoplay: true,
+                    animationData: heroData
+                });
+            } else {
+                lottieEl.innerHTML = '<svg viewBox="0 0 80 80" width="76" height="76"><circle cx="40" cy="40" r="34" fill="#E7EFF7" stroke="#5278A3" stroke-width="2"/><polygon points="40,18 58,28 40,38 22,28" fill="#DCE7F3"/><polygon points="22,28 40,38 40,60 22,50" fill="#4A75A3"/><polygon points="40,38 58,28 58,50 40,60" fill="#274C77"/></svg>';
+            }
+
+            let rnGroup = null;
+            function drawAnnotations() {
+                if (!window.RoughNotation) return;
+                const a1 = window.RoughNotation.annotate(document.getElementById("rn-title"), {
+                    type: "highlight",
+                    color: "#D6E4F2",
+                    animationDuration: 1050,
+                    multiline: true,
+                    padding: [2, 8],
+                    iterations: 2
+                });
+                const a2 = window.RoughNotation.annotate(document.getElementById("rn-sub"), {
+                    type: "underline",
+                    color: "#4A75A3",
+                    strokeWidth: 1.8,
+                    animationDuration: 700,
+                    padding: 1
+                });
+                rnGroup = window.RoughNotation.annotationGroup([a1, a2]);
+                rnGroup.show();
+            }
+
+            const readyFonts = document.fonts ? document.fonts.ready : Promise.resolve();
+            readyFonts.then(() => setTimeout(drawAnnotations, 120));
+            let resizeTimer;
+            window.addEventListener("resize", () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    if (rnGroup && typeof rnGroup.hide === "function") {
+                        rnGroup.hide();
+                        rnGroup.show();
+                    }
+                }, 180);
+            });
+        </script>
+    </body>
+    </html>
+    """
+    hero_html = (
+        hero_tpl.replace("__MODEL_NAME__", html.escape(model_name))
+        .replace("__SCENARIO__", html.escape(scenario))
+        .replace("__N_FEAT__", str(n_features))
+        .replace("__HERO_LOTTIE__", build_hero_lottie_json())
+    )
+    components.html(hero_html, height=282, scrolling=False)
+
+
+# KEY POINT: Kartu status prediksi responsif (auto-resize height iframe via ResizeObserver & redraw Rough Notation) agar kotak hijau/kuning/merah tidak pernah terpotong di berbagai ukuran layar.
+def render_risk_card(level: str, title: str, keyword: str, desc: str, pct_label: str = ""):
+    palettes = {
+        "idle": ("#F2F6FA", "#D3DFE9", "#1E3A5A", "#4F657A", "#416B99", "underline"),
+        "low": ("#F1F6F3", "#C8DDD0", "#214A34", "#3B5F4C", "#3A7556", "underline"),
+        "mid": ("#FAF6EE", "#E6D6B8", "#6B4B19", "#7C6033", "#9A722C", "underline"),
+        "high": ("#FAF1F1", "#E5C7C7", "#6E2727", "#7D4141", "#F2D5D5", "highlight"),
+    }
+    bg, border, fg, sub_fg, rn_color, rn_type = palettes[level]
+    safe_title = html.escape(title)
+    safe_kw = html.escape(keyword)
+    if safe_kw in safe_title:
+        title_html = safe_title.replace(safe_kw, f'<span id="rn-kw">{safe_kw}</span>', 1)
+    else:
+        title_html = f'<span id="rn-kw">{safe_title}</span>'
+    badge_html = f'<span class="pct-pill">{html.escape(pct_label)}</span>' if pct_label else ""
+
+    tpl = """
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8">
+        <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js"></script>
+        <script src="https://unpkg.com/rough-notation@0.5.1/lib/rough-notation.iife.js"></script>
+        <style>
+            html, body {
+                margin: 0;
+                padding: 2px;
+                background: transparent !important;
+                font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+                box-sizing: border-box;
+                overflow: hidden;
+            }
+            .card {
+                display: flex;
+                align-items: center;
+                gap: 14px;
+                width: 100%;
+                height: auto;
+                min-height: 98px;
+                background: __BG__;
+                border: 1px solid __BORDER__;
+                border-radius: 13px;
+                padding: 13px 15px;
+                box-sizing: border-box;
+            }
+            .anim {
+                width: 62px;
+                height: 62px;
+                flex: 0 0 62px;
+            }
+            .body {
+                flex: 1;
+                min-width: 0;
+                overflow-wrap: break-word;
+            }
+            .top-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin-bottom: 5px;
+            }
+            .title {
+                font-size: 15px;
+                font-weight: 800;
+                color: __FG__;
+                line-height: 1.32;
+                overflow-wrap: break-word;
+            }
+            .pct-pill {
+                background: #FAFCFE;
+                border: 1px solid __BORDER__;
+                color: __FG__;
+                font-size: 11.5px;
+                font-weight: 700;
+                padding: 2px 9px;
+                border-radius: 999px;
+                white-space: nowrap;
+            }
+            .desc {
+                margin: 0;
+                font-size: 12.8px;
+                color: __SUB_FG__;
+                line-height: 1.5;
+                overflow-wrap: break-word;
+            }
+            @media (max-width: 360px) {
+                .card {
+                    flex-direction: column;
+                    text-align: center;
+                    gap: 10px;
+                    padding: 12px 13px;
+                }
+                .anim {
+                    width: 52px;
+                    height: 52px;
+                    flex: 0 0 52px;
+                }
+                .top-row {
+                    justify-content: center;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <div id="lottie-status" class="anim"></div>
+            <div class="body">
+                <div class="top-row">
+                    <div class="title">__TITLE_HTML__</div>
+                    __BADGE_HTML__
+                </div>
+                <p class="desc">__DESC__</p>
+            </div>
+        </div>
+        <script>
+            const data = __STATUS_LOTTIE__;
+            const el = document.getElementById("lottie-status");
+            if (window.lottie) {
+                window.lottie.loadAnimation({
+                    container: el,
+                    renderer: "svg",
+                    loop: true,
+                    autoplay: true,
+                    animationData: data
+                });
+            }
+
+            let lastH = 0;
+            function syncHeight() {
+                try {
+                    const card = document.querySelector(".card");
+                    if (!card || !window.frameElement) return;
+                    const h = Math.ceil(card.getBoundingClientRect().height) + 10;
+                    if (h > 20 && Math.abs(h - lastH) >= 2) {
+                        lastH = h;
+                        window.frameElement.style.height = h + "px";
+                        window.frameElement.style.minHeight = h + "px";
+                        window.frameElement.setAttribute("height", String(h));
+                    }
+                } catch (e) {}
+            }
+
+            let rnInst = null;
+            function drawAnnotation() {
+                if (!window.RoughNotation) return;
+                const kw = document.getElementById("rn-kw");
+                if (!kw) return;
+                if (rnInst && typeof rnInst.remove === "function") {
+                    rnInst.remove();
+                }
+                rnInst = window.RoughNotation.annotate(kw, {
+                    type: "__RN_TYPE__",
+                    color: "__RN_COLOR__",
+                    strokeWidth: 2.0,
+                    animationDuration: 800,
+                    multiline: true,
+                    padding: __RN_PAD__
+                });
+                rnInst.show();
+            }
+
+            syncHeight();
+            requestAnimationFrame(syncHeight);
+
+            const cardEl = document.querySelector(".card");
+            if (window.ResizeObserver && cardEl) {
+                new ResizeObserver(() => syncHeight()).observe(cardEl);
+            }
+
+            const ready = document.fonts ? document.fonts.ready : Promise.resolve();
+            ready.then(() => setTimeout(() => {
+                syncHeight();
+                drawAnnotation();
+            }, 90));
+
+            let resizeTimer;
+            window.addEventListener("resize", () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    syncHeight();
+                    if (rnInst && typeof rnInst.hide === "function") {
+                        rnInst.hide();
+                        rnInst.show();
+                    }
+                }, 150);
+            });
+        </script>
+    </body>
+    </html>
+    """
+    card_html = (
+        tpl.replace("__BG__", bg)
+        .replace("__BORDER__", border)
+        .replace("__FG__", fg)
+        .replace("__SUB_FG__", sub_fg)
+        .replace("__TITLE_HTML__", title_html)
+        .replace("__BADGE_HTML__", badge_html)
+        .replace("__DESC__", html.escape(desc))
+        .replace("__STATUS_LOTTIE__", build_status_lottie_json(level))
+        .replace("__RN_TYPE__", rn_type)
+        .replace("__RN_COLOR__", rn_color)
+        .replace("__RN_PAD__", "[1, 5]" if rn_type == "highlight" else "1")
+    )
+    components.html(card_html, height=185, scrolling=False)
 
 
 @st.cache_resource
@@ -460,22 +1231,25 @@ def apply_preset(values: dict, label: str, model, features: list[str]):
     run_prediction(values, label, model, features)
 
 
-def get_risk_profile(p_retur: float) -> tuple[str, str, str]:
+def get_risk_profile(p_retur: float) -> tuple[str, str, str, str]:
     if p_retur >= 0.65:
         return (
-            "risk-high",
+            "high",
             "Risiko Tinggi — Prioritas Intervensi",
+            "Risiko Tinggi",
             "Lakukan inspeksi QC sebelum kirim, konfirmasi alamat/kurir, dan siapkan kontak CS proaktif.",
         )
     if p_retur >= 0.40:
         return (
-            "risk-mid",
+            "mid",
             "Risiko Menengah — Perlu Pemantauan",
+            "Risiko Menengah",
             "Pantau tiket CS dan status pengiriman. Pastikan SLA kurir terpenuhi untuk mencegah retur.",
         )
     return (
-        "risk-low",
+        "low",
         "Risiko Rendah — Cenderung Aman",
+        "Risiko Rendah",
         "Lanjutkan pemenuhan pesanan normal dan pertahankan standar kualitas layanan.",
     )
 
@@ -544,28 +1318,8 @@ schema = meta["schema"]
 metrics = meta["metrics_test"]
 init_state(features, schema)
 
-# Top Pill & Hero
-st.markdown(
-    f"""
-    <div style="text-align:center;">
-        <div class="nav-pill">
-            <span class="nav-dot"></span>
-            <span>Return Prediction</span>
-            <span style="color:#94A3B8;">·</span>
-            <span style="color:#475569;font-weight:500;">{meta['model_name']}</span>
-        </div>
-    </div>
-    <div class="hero-wrap">
-        <div class="hero-badge">Pipeline · {len(features)} Fitur Terpilih</div>
-        <div class="hero-title">Prediksi Retur Pesanan E-Commerce</div>
-        <div class="hero-sub">
-            Estimasi probabilitas pengajuan retur secara real-time dengan model <b>{meta['scenario']}</b>
-            untuk membantu prioritas QC, SLA kurir, dan penanganan CS.
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+render_vanta_background()
+render_hero_section(meta["model_name"], meta["scenario"], len(features))
 
 # KPI Cards
 m1, m2, m3, m4 = st.columns(4, gap="medium")
@@ -578,11 +1332,11 @@ m4.metric("F1-Score (Test)", f"{metrics['f1_score']:.4f}")
 st.markdown(
     """
     <div class="step-strip">
-        <span style="font-weight:700;color:#0F172A;margin-right:0.35rem;">Alur cepat:</span>
+        <span style="font-weight:700;color:#142334;margin-right:0.35rem;">Alur cepat:</span>
         <span><span class="step-chip">1</span> Pilih preset atau isi data</span>
-        <span style="color:#94A3B8;">→</span>
+        <span style="color:#94A6B8;">→</span>
         <span><span class="step-chip">2</span> Klik Prediksi Risiko Retur</span>
-        <span style="color:#94A3B8;">→</span>
+        <span style="color:#94A6B8;">→</span>
         <span><span class="step-chip">3</span> Tinjau level risiko &amp; riwayat</span>
     </div>
     """,
@@ -597,19 +1351,19 @@ with left:
     st.subheader("1. Data Pesanan")
     p1, p2, p3 = st.columns(3, gap="small")
     p1.button(
-        "🟢 Pelanggan Puas",
+        "Pelanggan Puas",
         use_container_width=True,
         on_click=apply_preset,
         args=(build_preset("satisfied", features, schema), "Preset Puas", model, features),
     )
     p2.button(
-        "🔴 Banyak Keluhan",
+        "Banyak Keluhan",
         use_container_width=True,
         on_click=apply_preset,
         args=(build_preset("complaints", features, schema), "Preset Keluhan", model, features),
     )
     p3.button(
-        "↺ Reset Median",
+        "Reset Median",
         use_container_width=True,
         on_click=apply_preset,
         args=(build_preset("median", features, schema), "Reset Median", model, features),
@@ -647,16 +1401,9 @@ with right:
         if pred_inputs is not None and last_res is not None:
             p_retur = last_res["p_retur"]
             p_tidak = last_res["p_tidak"]
-            risk_cls, risk_title, risk_desc = get_risk_profile(p_retur)
+            risk_level, risk_title, risk_kw, risk_desc = get_risk_profile(p_retur)
 
-            st.markdown(
-                f'<div class="risk-card {risk_cls}">'
-                f'<div class="risk-title">{risk_title}</div>'
-                f'<p class="risk-desc">{risk_desc}</p>'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-
+            render_risk_card(risk_level, risk_title, risk_kw, risk_desc, f"{p_retur * 100:.1f}%")
             st.progress(min(max(p_retur, 0.0), 1.0), text=f"Skor Risiko Retur: {p_retur * 100:.1f}%")
             r1, r2 = st.columns(2)
             r1.metric("Tidak Retur (0)", f"{p_tidak * 100:.1f}%")
@@ -668,7 +1415,12 @@ with right:
                 pills = "".join(f'<span class="driver-pill">{s}</span>' for s in signals)
                 st.markdown(pills, unsafe_allow_html=True)
         else:
-            st.info("Klik **Pelanggan Puas**, **Banyak Keluhan**, atau tekan **Prediksi Risiko Retur →** untuk melihat skor risiko.")
+            render_risk_card(
+                "idle",
+                "Siap Menganalisis Pesanan",
+                "Siap Menganalisis",
+                "Pilih preset Pelanggan Puas, Banyak Keluhan, atau tekan Prediksi Risiko Retur untuk menghitung skor.",
+            )
 
     fi_df = aggregate_feature_importance(model, tuple(features))
     if not fi_df.empty:
