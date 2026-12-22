@@ -1,23 +1,20 @@
 {
   "model_file": "best_return_model.joblib",
-  "model_name": "Random Forest",
-  "scenario": "FS + Re-Tuning",
-  "python_version": "3.13.16",
+  "model_name": "Logistic Regression",
+  "scenario": "Tuning",
+  "python_version": "3.13.18",
   "metrics_test": {
-    "accuracy": 0.852,
-    "precision": 0.6896,
-    "recall": 0.7422,
-    "f1_score": 0.7149
+    "accuracy": 0.84,
+    "precision": 0.6581,
+    "recall": 0.7495,
+    "f1_score": 0.7008
   },
   "features": [
     "support_contact_count",
-    "survey_satisfaction_score",
     "order_amount_hike_pct",
+    "survey_satisfaction_score",
     "customer_rating",
-    "account_age_months",
-    "estimated_monthly_spend_usd",
-    "promised_delivery_days",
-    "shipping_method"
+    "account_age_months"
   ],
   "schema": {
     "support_contact_count": {
@@ -26,17 +23,17 @@
       "max": 10.0,
       "median": 1.0
     },
-    "survey_satisfaction_score": {
-      "type": "numeric",
-      "min": 1.0,
-      "max": 10.0,
-      "median": 6.4
-    },
     "order_amount_hike_pct": {
       "type": "numeric",
       "min": 11.0,
       "max": 30.0,
       "median": 16.3
+    },
+    "survey_satisfaction_score": {
+      "type": "numeric",
+      "min": 1.0,
+      "max": 10.0,
+      "median": 6.4
     },
     "customer_rating": {
       "type": "numeric",
@@ -49,29 +46,6 @@
       "min": 0.5,
       "max": 21.0,
       "median": 9.0
-    },
-    "estimated_monthly_spend_usd": {
-      "type": "numeric",
-      "min": 20.0,
-      "max": 737.1,
-      "median": 313.3
-    },
-    "promised_delivery_days": {
-      "type": "numeric",
-      "min": 0.0,
-      "max": 15.0,
-      "median": 6.0
-    },
-    "shipping_method": {
-      "type": "categorical",
-      "options": [
-        "economy",
-        "express",
-        "international",
-        "same day",
-        "standard"
-      ],
-      "default": "standard"
     }
   }
 }
