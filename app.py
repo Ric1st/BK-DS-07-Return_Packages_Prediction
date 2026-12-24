@@ -283,12 +283,28 @@ st.markdown(
             padding-top: 0.9rem;
             border-top: 1px solid #D9E3EE;
         }}
+        /* KEY POINT: Reset border & outline bawaan <details>, <summary>, dan stExpanderDetails agar border hitam luar expander hilang dan seragam #D9E3EE. */
         div[data-testid="stExpander"] {{
             background: rgba(250, 252, 254, 0.96) !important;
             border: 1px solid #D9E3EE !important;
             border-radius: 14px !important;
             overflow: hidden !important;
             box-shadow: 0 2px 12px -6px rgba(20, 35, 52, 0.07) !important;
+        }}
+        div[data-testid="stExpander"] details,
+        div[data-testid="stExpander"] details[open],
+        div[data-testid="stExpander"] details:hover,
+        div[data-testid="stExpander"] details:focus,
+        div[data-testid="stExpander"] details:focus-within,
+        div[data-testid="stExpander"] summary,
+        div[data-testid="stExpander"] summary:hover,
+        div[data-testid="stExpander"] summary:focus,
+        div[data-testid="stExpander"] summary:focus-visible {{
+            border: 0 !important;
+            border-color: transparent !important;
+            outline: none !important;
+            box-shadow: none !important;
+            border-radius: 0 !important;
         }}
         div[data-testid="stExpander"] details,
         div[data-testid="stExpander"] summary {{
@@ -307,8 +323,85 @@ st.markdown(
         div[data-testid="stExpander"] div[data-testid="stExpanderDetails"] {{
             background: #FAFCFE !important;
             color: #142334 !important;
+            border: 0 !important;
             border-top: 1px solid #D9E3EE !important;
+            outline: none !important;
+            box-shadow: none !important;
         }}
+        /* KEY POINT: Styling tabel HTML matte biru-putih sebagai pengganti canvas st.dataframe agar 100% kebal dark mode. */
+        .tbl-wrap {{
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid #D9E3EE;
+            border-radius: 12px;
+            background: #FAFCFE;
+            box-shadow: 0 2px 10px -6px rgba(20, 35, 52, 0.06);
+        }}
+        /* KEY POINT: Reset total border & margin bawaan Streamlit di stMarkdownContainer agar garis hitam vertikal/header & celah bawah hilang. */
+        div[data-testid="stMarkdownContainer"] .themed-tbl,
+        div[data-testid="stMarkdownContainer"] .themed-tbl thead,
+        div[data-testid="stMarkdownContainer"] .themed-tbl tbody,
+        div[data-testid="stMarkdownContainer"] .themed-tbl tr,
+        div[data-testid="stMarkdownContainer"] .themed-tbl th,
+        div[data-testid="stMarkdownContainer"] .themed-tbl td {{
+            border: 0 !important;
+            border-top: 0 !important;
+            border-right: 0 !important;
+            border-bottom: 0 !important;
+            border-left: 0 !important;
+            outline: none !important;
+            box-shadow: none !important;
+        }}
+        div[data-testid="stMarkdownContainer"] .themed-tbl {{
+            width: 100%;
+            margin: 0 !important;
+            border-collapse: separate !important;
+            border-spacing: 0 !important;
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: 0.85rem;
+            color: #142334;
+            background: #FAFCFE;
+        }}
+        div[data-testid="stMarkdownContainer"] .themed-tbl thead th {{
+            background: #EBF1F8;
+            color: #274C77;
+            font-weight: 700;
+            font-size: 0.78rem;
+            letter-spacing: 0.02em;
+            text-align: left;
+            padding: 0.7rem 0.9rem;
+            border-bottom: 1px solid #CFDCE9 !important;
+            white-space: nowrap;
+        }}
+        div[data-testid="stMarkdownContainer"] .themed-tbl tbody td {{
+            padding: 0.65rem 0.9rem;
+            border-bottom: 1px solid #E5ECF3 !important;
+            color: #22364C;
+            vertical-align: middle;
+        }}
+        div[data-testid="stMarkdownContainer"] .themed-tbl tbody tr:last-child td {{
+            border-bottom: 0 !important;
+        }}
+        .themed-tbl tbody tr:hover td {{
+            background: #F2F6FA;
+        }}
+        .themed-tbl th.num,
+        .themed-tbl td.num {{
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }}
+        .tbl-pill {{
+            display: inline-block;
+            padding: 0.18rem 0.58rem;
+            border-radius: 999px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            white-space: nowrap;
+        }}
+        .pill-retur {{ background: #FAF1F1; border: 1px solid #E5C7C7; color: #7A2B2B; }}
+        .pill-aman {{ background: #F1F6F3; border: 1px solid #C8DDD0; color: #214A34; }}
+        .pill-utama {{ background: #E8F0F8; border: 1px solid #C8D7E7; color: #274C77; }}
+        .pill-pendukung {{ background: #F2F6FA; border: 1px solid #D5E0EC; color: #53677C; }}
     </style>
     """,
     unsafe_allow_html=True,
@@ -349,6 +442,38 @@ FLOAT_FORMATS = {
     "estimated_monthly_spend_usd": (10.0, "%.2f"),
 }
 
+# KEY POINT: Render DataFrame ke HTML responsif (aman XSS lewat html.escape) agar warna & tipografi menyatu penuh dengan tema biru-putih doff.
+def render_themed_table(df: pd.DataFrame) -> None:
+    pill_map = {
+        "Retur (1)": "pill-retur",
+        "Aman (0)": "pill-aman",
+        "Utama": "pill-utama",
+        "Pendukung": "pill-pendukung",
+    }
+    num_cols = {c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])}
+    headers = "".join(
+        f'<th class="{"num" if c in num_cols else ""}">{html.escape(str(c))}</th>'
+        for c in df.columns
+    )
+    rows_html = []
+    for row in df.itertuples(index=False, name=None):
+        cells = []
+        for col, val in zip(df.columns, row):
+            txt = html.escape(str(val))
+            if txt in pill_map:
+                cells.append(f'<td><span class="tbl-pill {pill_map[txt]}">{txt}</span></td>')
+            elif col in num_cols:
+                cells.append(f'<td class="num">{txt}</td>')
+            else:
+                cells.append(f"<td>{txt}</td>")
+        rows_html.append(f'<tr>{"".join(cells)}</tr>')
+    table_html = (
+        f'<div class="tbl-wrap"><table class="themed-tbl">'
+        f'<thead><tr>{headers}</tr></thead>'
+        f'<tbody>{"".join(rows_html)}</tbody>'
+        f'</table></div>'
+    )
+    st.markdown(table_html, unsafe_allow_html=True)
 
 # KEY POINT: Helper builder JSON Lottie internal bebas URL eksternal agar animasi 100% stabil di Streamlit Cloud dan warnanya konsisten biru-putih doff.
 def _hex_rgba(hex_color: str) -> list[float]:
@@ -1455,7 +1580,7 @@ if st.session_state["history"]:
         if b2.button("Hapus Riwayat", use_container_width=True):
             st.session_state["history"] = []
             st.rerun()
-    st.dataframe(hist_df, hide_index=True, use_container_width=True)
+    render_themed_table(hist_df)
 
 st.markdown("<br>", unsafe_allow_html=True)
 with st.expander("Ringkasan 8 Fitur & Metodologi Model"):
@@ -1475,7 +1600,7 @@ with st.expander("Ringkasan 8 Fitur & Metodologi Model"):
             for c in features
         ]
     )
-    st.dataframe(desc_df, hide_index=True, use_container_width=True)
+    render_themed_table(desc_df)
     st.caption(
         "Dilatih pada data bersih bebas duplikat & leakage (return_reason dan order_id dihapus) "
         "dengan imputasi, scaling, OneHotEncoder, dan SMOTE hanya di data latih."
